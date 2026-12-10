@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+/* Fine-dining palette: ivory paper, ink, wine and antique gold. */
+@theme inline {
+  --color-canvas: #f7f2e9;
+  --color-paper: #fffdf8;
+  --color-card: #f1eadc;
+  --color-line: #e2d6c1;
+  --color-ink: #1f1a16;
+  --color-muted: #6f6458;
+  --color-wine: #7a1f30;
+  --color-wine-dark: #5a1422;
+  --color-gold: #b08d57;
+  --color-gold-light: #d9bf8c;
+  --color-night: #15110e;
+  --color-sage: #4e6e4f;
+  --color-danger: #a8321f;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-cormorant);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Cormorant defaults to old-style figures (a "1" looks like "I"): use lining numerals. */
+.font-display {
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+
+::selection {
+  background: var(--color-wine);
+  color: var(--color-paper);
+}
+
+/* Paper grain */
+.paper {
+  background-image:
+    radial-gradient(circle at 20% 10%, rgb(176 141 87 / 0.08), transparent 40%),
+    radial-gradient(circle at 85% 70%, rgb(122 31 48 / 0.06), transparent 45%);
+}
+.noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+/* Ornamental rule:  ——— ✦ ——— */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: var(--color-gold);
+}
+.ornament::before,
+.ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--color-gold));
+}
+.ornament::after {
+  background: linear-gradient(90deg, var(--color-gold), transparent);
+}
+
+/* Printed-menu dotted leader between dish and price */
+.leader {
+  flex: 1;
+  border-bottom: 1.5px dotted rgb(176 141 87 / 0.6);
+  transform: translateY(-0.35em);
+  margin: 0 0.6rem;
+  min-width: 1.5rem;
+}
+
+/* ------------------------------------------------------------------ hero cup (8s loop) */
+.cup-pot,
+.cup-pour,
+.cup-level,
+.cup-steam-gate,
+.cup-ready {
+  animation-duration: 8s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.cup-pot {
+  transform-box: view-box;
+  transform-origin: 60px 52px;
+  animation-name: pot-tilt;
+}
+@keyframes pot-tilt {
+  0%, 4% { transform: rotate(0deg); }
+  10%, 54% { transform: rotate(20deg); }
+  62%, 100% { transform: rotate(0deg); }
+}
+.cup-pour {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation-name: pour;
+}
+@keyframes pour {
+  0%, 8% { transform: scaleY(0); opacity: 1; }
+  12% { transform: scaleY(1); opacity: 1; }
+  54% { transform: scaleY(1); opacity: 1; }
+  58% { transform: scaleY(1) translateY(40%); opacity: 0; }
+  100% { transform: scaleY(0); opacity: 0; }
+}
+.cup-level {
+  animation-name: fill-level;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+}
+@keyframes fill-level {
+  0%, 10% { transform: translateY(130px); opacity: 1; }
+  56% { transform: translateY(0); opacity: 1; }
+  91% { transform: translateY(0); opacity: 1; }
+  97% { transform: translateY(0); opacity: 0; }
+  100% { transform: translateY(130px); opacity: 0; }
+}
+.cup-wave-front { animation: wave-x 2.2s linear infinite; }
+.cup-wave-back { animation: wave-x-rev 3.1s linear infinite; }
+@keyframes wave-x { from { transform: translateX(0); } to { transform: translateX(-120px); } }
+@keyframes wave-x-rev { from { transform: translateX(-120px); } to { transform: translateX(0); } }
+.cup-bubble { animation: bubble 2.6s ease-in infinite; opacity: 0; }
+@keyframes bubble {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translateY(-110px); opacity: 0; }
+}
+.cup-steam-gate { animation-name: steam-gate; }
+@keyframes steam-gate {
+  0%, 56% { opacity: 0; }
+  64%, 88% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+.cup-steam {
+  stroke-dasharray: 90;
+  animation: steam 2.4s ease-in-out infinite;
+}
+@keyframes steam {
+  0% { transform: translateY(14px); stroke-dashoffset: 90; opacity: 0; }
+  40% { opacity: 0.85; }
+  100% { transform: translateY(-14px); stroke-dashoffset: 0; opacity: 0; }
+}
+.cup-ready { animation-name: ready-pop; }
+@keyframes ready-pop {
+  0%, 58% { transform: scale(0.4) translateY(10px); opacity: 0; }
+  64% { transform: scale(1.08) translateY(0); opacity: 1; }
+  68%, 88% { transform: scale(1); opacity: 1; }
+  94%, 100% { transform: scale(0.8); opacity: 0; }
+}
+.cup-progress { animation: progress 8s linear infinite; }
+@keyframes progress { from { width: 0%; } to { width: 100%; } }
+
+/* mini cup (avatar / thinking) */
+.mini-fill { animation: mini-fill 2.4s ease-in-out infinite; }
+@keyframes mini-fill {
+  0% { transform: translateY(22px); }
+  60%, 85% { transform: translateY(0); }
+  100% { transform: translateY(22px); }
+}
+.mini-steam { animation: steam 1.8s ease-in-out infinite; stroke-dasharray: 20; }
+
+/* ------------------------------------------------------------------ ambient */
+.spin-slow { animation: spin 40s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sparkle { animation: sparkle 3.2s ease-in-out infinite; }
+@keyframes sparkle {
+  0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.2; }
+  50% { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+.marquee { animation: marquee 40s linear infinite; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+.shimmer-text {
+  background: linear-gradient(100deg, var(--color-wine) 25%, var(--color-gold) 45%, var(--color-wine) 65%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+@keyframes shimmer { to { background-position: -220% center; } }
+
+.rise { animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+
+.pop-in { animation: pop-in 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.underline-grow {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.35s ease;
+}
+.underline-grow:hover { background-size: 100% 1px; }
+
+.pulse-ring::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-gold);
+  animation: pulse-ring 2.2s ease-out infinite;
+}
+@keyframes pulse-ring {
+  from { transform: scale(0.95); opacity: 0.9; }
+  to { transform: scale(1.3); opacity: 0; }
+}
+
+.typing span { animation: typing 1.2s ease-in-out infinite; }
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* how-it-works icon motion */
+.flicker { transform-origin: bottom center; animation: flicker 0.7s ease-in-out infinite alternate; }
+@keyframes flicker { from { transform: scaleY(0.85); } to { transform: scaleY(1.1); } }
+.wobble { animation: wobble 2.6s ease-in-out infinite; transform-origin: bottom center; }
+@keyframes wobble {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(-10deg); }
+  86% { transform: rotate(8deg); }
+  93% { transform: rotate(-4deg); }
+}
+.lift { animation: lift 3s ease-in-out infinite; }
+@keyframes lift { 0%, 55%, 100% { transform: translateY(0); } 70%, 85% { transform: translateY(-6px) rotate(-6deg); } }
+.bounce-soft { animation: bounce-soft 2.4s ease-in-out infinite; }
+@keyframes bounce-soft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* tracker */
+.step-active { animation: step-glow 1.5s ease-in-out infinite; }
+@keyframes step-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(122 31 48 / 0.35); }
+  50% { box-shadow: 0 0 0 9px rgb(122 31 48 / 0); }
+}
+.shake { animation: shake 0.5s ease-in-out; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* drawer */
+.drawer-in { animation: drawer-in 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+.fade-in { animation: fade-in 0.35s ease both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* confetti */
+.confetti-piece { animation: confetti 2.8s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; }
+@keyframes confetti {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+
+.countdown-bar { animation: countdown 4.5s linear forwards; }
+@keyframes countdown { from { width: 100%; } to { width: 0%; } }
+
+/* range input */
+input[type="range"] { accent-color: var(--color-wine); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  /* Show a full, steaming cup instead of an empty one. */
+  .cup-level, .cup-steam-gate { animation: none !important; }
+  .cup-pour { opacity: 0; }
+}

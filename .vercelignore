@@ -1,0 +1,8 @@
+restaurant-agent-UI
+.venv
+.env
+.pytest_cache
+tests
+docs
+**/__pycache__
+.env.local

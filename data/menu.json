@@ -1,0 +1,18 @@
+{
+  "restaurant": "RAAYS FOOD INC.",
+  "currency": "INR",
+  "items": [
+    {"id": "M001", "name": "Margherita Pizza", "aliases": ["margherita", "cheese pizza", "pizza"], "category": "Pizza", "price": 299, "veg": true, "available_qty": 10, "description": "Classic tomato, mozzarella and basil."},
+    {"id": "M002", "name": "Farmhouse Pizza", "aliases": ["farmhouse", "veggie pizza"], "category": "Pizza", "price": 399, "veg": true, "available_qty": 3, "description": "Onion, capsicum, mushroom and sweet corn."},
+    {"id": "M003", "name": "Chicken Biryani", "aliases": ["biryani", "chicken biriyani"], "category": "Rice", "price": 349, "veg": false, "available_qty": 8, "description": "Hyderabadi dum biryani with raita."},
+    {"id": "M004", "name": "Paneer Butter Masala", "aliases": ["paneer masala", "paneer butter", "pbm"], "category": "Curry", "price": 279, "veg": true, "available_qty": 5, "description": "Cottage cheese in a creamy tomato gravy."},
+    {"id": "M005", "name": "Butter Chicken", "aliases": ["murgh makhani"], "category": "Curry", "price": 329, "veg": false, "available_qty": 2, "description": "Tandoori chicken in a buttery tomato sauce."},
+    {"id": "M006", "name": "Masala Dosa", "aliases": ["dosa"], "category": "South Indian", "price": 149, "veg": true, "available_qty": 12, "description": "Crispy rice crepe with spiced potato filling."},
+    {"id": "M007", "name": "Veg Hakka Noodles", "aliases": ["hakka noodles", "noodles", "chowmein", "chow mein"], "category": "Chinese", "price": 199, "veg": true, "available_qty": 6, "description": "Wok-tossed noodles with vegetables."},
+    {"id": "M008", "name": "Chicken Burger", "aliases": ["burger"], "category": "Burgers", "price": 179, "veg": false, "available_qty": 0, "description": "Crispy chicken patty, lettuce and mayo."},
+    {"id": "M009", "name": "Garlic Naan", "aliases": ["naan"], "category": "Breads", "price": 69, "veg": true, "available_qty": 20, "description": "Tandoor-baked flatbread with garlic butter."},
+    {"id": "M010", "name": "Gulab Jamun", "aliases": ["gulab jamoon", "jamun"], "category": "Desserts", "price": 99, "veg": true, "available_qty": 1, "description": "Two warm milk dumplings in rose syrup."},
+    {"id": "M011", "name": "Mango Lassi", "aliases": ["lassi"], "category": "Beverages", "price": 119, "veg": true, "available_qty": 7, "description": "Chilled yoghurt drink with Alphonso mango."},
+    {"id": "M012", "name": "Fish and Chips", "aliases": ["fish n chips", "fish & chips"], "category": "Continental", "price": 449, "veg": false, "available_qty": 0, "description": "Beer-battered fish with fries."}
+  ]
+}
