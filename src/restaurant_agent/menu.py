@@ -61,6 +61,32 @@ def is_greeting(text: str) -> bool:
     return bool(words & _GREETING_WORDS) and words <= _GREETING_WORDS | _GREETING_FILLER
 
 
+_MENU_WORDS = {
+    "menu", "menus", "menucard", "card", "show", "me", "us", "the", "your", "ur", "full", "whole", "complete",
+    "entire", "see", "view", "list", "please", "pls", "plz", "what", "whats", "s", "is", "on", "in", "dishes",
+    "items", "food", "options", "all", "can", "could", "i", "we", "display", "give", "open", "today", "todays",
+    "let", "check", "a", "get", "send", "share", "have", "look", "at", "octivia", "hey", "hi", "hello", "for",
+}
+MENU_REPLY = "Here's our menu! Tap any dish to order it and I'll ask how many."
+
+_DIET_SPELLINGS = [
+    # "non veg", "no n veg", "n veg", "non-vegetarian", "nonveg", "non vegeterian" -> nonveg
+    (re.compile(r"\b(?:non|no\s*n|n)\s*veg(?:etarian|eterian|itarian|etarain|etrian|gie|gies)?s?\b"), "nonveg"),
+    # "vegeterian", "vegitarian", "vegetarain" -> vegetarian
+    (re.compile(r"\bveg(?:eterian|itarian|etarain|etrian|iterian|etarians)\b"), "vegetarian"),
+    # "eggetarian", "eggiterian", "egg tarian" -> eggitarian
+    (re.compile(r"\begg\s*(?:itarian|etarian|iterian|eterian|tarian)s?\b"), "eggitarian"),
+]
+
+
+def diet_text(text: str) -> str:
+    """Normalized text with diet words in one spelling ('No n veg' -> 'nonveg', 'vegeterian' -> 'vegetarian')."""
+    t = normalize(text)
+    for pattern, canon in _DIET_SPELLINGS:
+        t = pattern.sub(canon, t)
+    return t
+
+
 HUNGER_REPLY = "Okay mate, let me help you here with our menu! Tap any dish to order it and I'll ask how many."
 
 
@@ -178,7 +204,7 @@ class Menu:
     def diet_of(text: str) -> str | None:
         """'nonveg', 'egg' or 'veg' if the text names a diet. Non-veg is checked first because
         'non veg' also contains 'veg'."""
-        t = f" {normalize(text).replace('non veg', 'nonveg').replace('non vegetarian', 'nonveg')} "
+        t = f" {diet_text(text)} "
         if any(f" {w} " in t for w in _DIET_WORDS["nonveg"]):
             return "nonveg"
         if any(f" {w} " in t for w in _DIET_WORDS["egg"]):
@@ -203,7 +229,13 @@ class Menu:
         if not diet:
             return None
         vocab = set().union(*_DIET_WORDS.values()) | _DIET_FILLER | {"non"}
-        return diet if set(normalize(text).split()) <= vocab else None
+        return diet if set(diet_text(text).split()) <= vocab else None
+
+    @staticmethod
+    def menu_request(text: str) -> bool:
+        """'menu', 'show me the menu', 'what's on the menu?', 'full menu please': asks for the whole menu."""
+        words = set(normalize(text).split())
+        return bool(words & {"menu", "menus", "menucard"}) and words <= _MENU_WORDS
 
     @staticmethod
     def hunger_request(text: str) -> bool:

@@ -541,3 +541,39 @@ def test_greetings_are_welcomed_not_out_of_scope(chat):
 def test_greeting_with_an_order_still_orders(chat):
     t = chat().say("hey octivia, 2 masala dosa please")
     assert t["status"] == Status.SERVED or t["order"]["dish_name"] == "Masala Dosa"
+
+
+def test_menu_word_shows_the_menu(chat):
+    for text in ("Menu", "menu", "show me the menu", "what's on the menu?", "full menu please"):
+        t = chat().say(text)
+        assert t["status"] == Status.MENU_INQUIRY, text
+        assert "out of scope" not in t["reply"]
+        assert len(t["menu_items"]) == 12, text
+
+
+def test_non_veg_spellings(chat):
+    for text in ("No n veg", "n veg", "Non-Veg", "nonveg", "non vegetarian food"):
+        t = chat().say(text)
+        assert t["status"] == Status.MENU_INQUIRY, text
+        names = {c["name"] for c in t["menu_items"]}
+        assert names and all(not c["veg"] for c in t["menu_items"]), text
+
+
+def test_diet_typos(chat):
+    t = chat().say("vegeterian")
+    assert t["status"] == Status.MENU_INQUIRY
+    assert all(c["veg"] for c in t["menu_items"])
+    t = chat().say("eggetarian")
+    assert t["status"] == Status.MENU_INQUIRY
+
+
+def test_menu_and_diet_work_at_decision_point(chat):
+    c = chat()
+    t = c.say("2 tacos")
+    assert t["status"] == Status.ORDER_NOT_AVAILABLE
+    t = c.say("menu")
+    assert t["status"] == Status.MENU_INQUIRY
+    assert len(t["menu_items"]) == 12
+    t = c.say("No n veg")
+    assert t["status"] == Status.MENU_INQUIRY
+    assert all(not c_["veg"] for c_ in t["menu_items"])

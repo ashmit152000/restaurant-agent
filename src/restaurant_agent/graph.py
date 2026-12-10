@@ -28,7 +28,7 @@ from langgraph.types import interrupt
 from .chance import COOK_FAILURE_REASONS, SERVE_FAILURE_REASONS, Chance, pick_reason
 from .config import AGENT_NAME, RESTAURANT_NAME, Settings
 from .llm import OrderParser
-from .menu import HUNGER_REPLY, Menu, is_greeting, normalize
+from .menu import HUNGER_REPLY, MENU_REPLY, Menu, is_greeting, normalize
 from .state import AgentState, Status
 
 OPTION_LABELS = {
@@ -167,6 +167,18 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
             "unit_price": item.price,
         }
 
+    def quick_menu_answer(text: str) -> tuple[str, list[str], str] | None:
+        """Menu answers that need no LLM: (answer, dish names, issue) or None."""
+        if menu.menu_request(text):
+            return MENU_REPLY, [i.name for i in menu.items()], "asked for the menu"
+        if menu.hunger_request(text):
+            return HUNGER_REPLY, [i.name for i in menu.items()], "hungry: showed the menu"
+        diet = menu.diet_request(text)
+        if diet:
+            items = menu.diet_items(diet)
+            return menu.diet_answer(diet, items), [i.name for i in items], f"diet filter: {diet}"
+        return None
+
     def menu_reply(text: str, answer: str, dishes: list[str], options_text: str = "") -> dict:
         """Answer + cards. If the question is about exactly one dish that's in stock, offer to
         order it right away with a quantity picker."""
@@ -260,19 +272,11 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
                     ],
                     **_record(node, Status.GREETED, f"greeting: {text!r}"),
                 }
-            # "I'm hungry": show the whole menu.
-            if menu.hunger_request(text):
-                return {
-                    **menu_reply(text, HUNGER_REPLY, [i.name for i in menu.items()]),
-                    **_record(node, Status.MENU_INQUIRY, "hungry: showed the menu"),
-                }
-            diet = menu.diet_request(text)
-            if diet:
-                items = menu.diet_items(diet)
-                return {
-                    **menu_reply(text, menu.diet_answer(diet, items), [i.name for i in items]),
-                    **_record(node, Status.MENU_INQUIRY, f"diet filter: {diet}"),
-                }
+            # "menu", "I'm hungry", "non veg": answer from the menu directly (no LLM call).
+            quick = quick_menu_answer(text)
+            if quick:
+                answer, dishes, issue = quick
+                return {**menu_reply(text, answer, dishes), **_record(node, Status.MENU_INQUIRY, issue)}
             ext = parser.extract_order(text)
             dish, qty, intent, multiple = ext.dish_name, ext.quantity, ext.intent, ext.multiple_dishes
             if intent == "order" and not dish and pending_dish and qty:
@@ -438,6 +442,18 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
                 "suggested_dish": None,
                 "carry_over_order": True,
                 **_record(node, Status.NEW_ORDER_REQUESTED, f"dish picked from the menu: {routed}"),
+            }
+
+        # "menu", "non veg", "I'm hungry" at a decision point: show the dishes and repeat the options.
+        quick = quick_menu_answer(text) if "new_order" in allowed else None
+        if quick:
+            answer, dishes, issue = quick
+            reply = menu_reply(text, answer, dishes, _options_text(options))
+            return {
+                **base,
+                **reply,
+                "messages": [*base["messages"], *reply["messages"]],
+                **_record(node, Status.MENU_INQUIRY, f"{issue} (at decision point)"),
             }
 
         result = parser.classify_decision(text, allowed)
