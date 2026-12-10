@@ -24,6 +24,46 @@ class MenuItem:
         return asdict(self)
 
 
+_DIET_WORDS = {
+    "nonveg": {"nonveg", "nonvegetarian", "meat", "meats", "non"},
+    "egg": {"egg", "eggs", "eggitarian", "eggetarian", "eggiterian", "ovo"},
+    "veg": {"veg", "vegetarian", "veggie", "veggies", "vegetarians"},
+}
+_DIET_LABELS = {"nonveg": "non-vegetarian", "egg": "eggitarian", "veg": "vegetarian"}
+# Words that can sit around a diet word without making it an order or a different question.
+_DIET_FILLER = {
+    "i", "im", "am", "m", "a", "an", "the", "only", "pure", "food", "foods", "dish", "dishes", "item", "items",
+    "option", "options", "menu", "please", "pls", "show", "me", "something", "anything", "what", "do", "you",
+    "have", "any", "some", "for", "list", "of", "your", "is", "are", "there", "want", "like", "would", "id",
+    "give", "suggest", "recommend", "available", "choices", "stuff",
+}
+
+
+_HUNGER_WORDS = {"hungry", "hungrey", "hungy", "starving", "starved", "famished", "feed", "peckish", "craving", "cravings"}
+_HUNGER_FILLER = {
+    "i", "im", "m", "am", "so", "very", "really", "too", "super", "soo", "sooo", "me", "please", "pls", "now",
+    "kinda", "bit", "a", "little", "getting", "feeling", "we", "are", "re", "us", "something", "mate", "bro",
+    "man", "yaar", "oh", "ah", "hey", "hi", "hello",
+}
+_GREETING_WORDS = {
+    "hi", "hii", "hiii", "hello", "helo", "hey", "heya", "hiya", "yo", "sup", "namaste", "hola", "greetings",
+    "howdy", "morning", "afternoon", "evening",
+}
+_GREETING_FILLER = {
+    "octivia", "there", "good", "how", "are", "you", "doing", "u", "r", "whats", "what", "s", "up", "is", "it",
+    "going", "mate", "bro", "buddy", "friend", "team", "all", "everyone", "again", "and", "oh", "ji", "dear",
+}
+
+
+def is_greeting(text: str) -> bool:
+    """'Hey Octivia', 'hi there', 'good morning', 'hello, how are you?': a greeting with no request."""
+    words = set(normalize(text).split())
+    return bool(words & _GREETING_WORDS) and words <= _GREETING_WORDS | _GREETING_FILLER
+
+
+HUNGER_REPLY = "Okay mate, let me help you here with our menu! Tap any dish to order it and I'll ask how many."
+
+
 def normalize(text: str) -> str:
     text = text.lower().replace("&", " and ")
     text = re.sub(r"[^a-z0-9 ]+", " ", text)
@@ -133,16 +173,68 @@ class Menu:
                 hits.append(item)
         return hits
 
+    # ------------------------------------------------------------------ diet filters
+    @staticmethod
+    def diet_of(text: str) -> str | None:
+        """'nonveg', 'egg' or 'veg' if the text names a diet. Non-veg is checked first because
+        'non veg' also contains 'veg'."""
+        t = f" {normalize(text).replace('non veg', 'nonveg').replace('non vegetarian', 'nonveg')} "
+        if any(f" {w} " in t for w in _DIET_WORDS["nonveg"]):
+            return "nonveg"
+        if any(f" {w} " in t for w in _DIET_WORDS["egg"]):
+            return "egg"
+        if any(f" {w} " in t for w in _DIET_WORDS["veg"]):
+            return "veg"
+        return None
+
+    def diet_items(self, diet: str, among: list[MenuItem] | None = None) -> list[MenuItem]:
+        items = among or self.items()
+        if diet == "nonveg":
+            return [i for i in items if not i.veg]
+        if diet == "egg":  # eggitarians eat egg dishes and vegetarian dishes
+            has_egg = lambda i: " egg" in f" {normalize(' '.join([i.name, i.description, *i.aliases]))}"  # noqa: E731
+            return sorted((i for i in items if i.veg or has_egg(i)), key=lambda i: not has_egg(i))
+        return [i for i in items if i.veg]
+
+    def diet_request(self, text: str) -> str | None:
+        """The diet if the message is just a diet preference ('veg', 'non-vegetarian food',
+        'eggitarian options'), else None."""
+        diet = self.diet_of(text)
+        if not diet:
+            return None
+        vocab = set().union(*_DIET_WORDS.values()) | _DIET_FILLER | {"non"}
+        return diet if set(normalize(text).split()) <= vocab else None
+
+    @staticmethod
+    def hunger_request(text: str) -> bool:
+        """'I'm hungry', 'so hungry', 'starving', 'feed me': the user wants food but named nothing."""
+        words = set(normalize(text).split())
+        return bool(words & _HUNGER_WORDS) and words <= _HUNGER_WORDS | _HUNGER_FILLER
+
+    def diet_answer(self, diet: str, items: list[MenuItem]) -> str:
+        label = _DIET_LABELS[diet]
+        if not items:
+            return f"Sorry, we don't have any {label} dishes on the menu right now."
+        if diet == "egg" and not any(" egg" in f" {normalize(i.name + ' ' + i.description)}" for i in items):
+            opener = "We don't have egg dishes right now, but here are our vegetarian dishes:"
+        else:
+            opener = f"Here are our {label} dishes:"
+        lines = [f"• {i.name}: {self._price(i.price)}, {self._stock_text(i)}" for i in items]
+        return f"{opener}\n" + "\n".join(lines) + "\nTap a dish or tell me what you'd like and how many."
+
     def question_items(self, text: str) -> list[MenuItem]:
-        """Dishes a menu question is about (veg filter applied). Empty = no specific match."""
-        t = f" {normalize(text)} "
+        """Dishes a menu question is about (diet filter applied). Empty = no specific match."""
         hits = self.related_items(text)
-        if " veg " in t or " vegetarian " in t:
-            hits = [i for i in (hits or self.items()) if i.veg]
+        diet = self.diet_of(text)
+        if diet:
+            hits = self.diet_items(diet, hits or None)
         return hits
 
     def answer_question(self, text: str) -> str:
         """Deterministic answer to a menu question, built only from the menu data."""
+        diet = self.diet_of(text)
+        if diet and not self.related_items(text):
+            return self.diet_answer(diet, self.diet_items(diet))
         hits = self.question_items(text)
         if hits:
             lines = [f"• {i.name}: {self._price(i.price)}, {self._stock_text(i)}" for i in hits]

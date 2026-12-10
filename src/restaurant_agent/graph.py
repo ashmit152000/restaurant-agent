@@ -28,7 +28,7 @@ from langgraph.types import interrupt
 from .chance import COOK_FAILURE_REASONS, SERVE_FAILURE_REASONS, Chance, pick_reason
 from .config import AGENT_NAME, RESTAURANT_NAME, Settings
 from .llm import OrderParser
-from .menu import Menu, normalize
+from .menu import HUNGER_REPLY, Menu, is_greeting, normalize
 from .state import AgentState, Status
 
 OPTION_LABELS = {
@@ -248,6 +248,31 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
             dish, qty = pending_dish, int(text)
             intent, multiple = "order", False
         else:
+            # "veg", "non-vegetarian", "eggitarian options": list the matching dishes (no LLM call needed).
+            # "Hey Octivia", "hi there": greet back instead of calling it out of scope.
+            if is_greeting(text):
+                return {
+                    "messages": [
+                        _say(
+                            f"Hey there! I'm {AGENT_NAME}, your ordering assistant at {RESTAURANT_NAME} "
+                            "What would you like to eat today? Tell me a dish and how many, or ask to see the menu."
+                        )
+                    ],
+                    **_record(node, Status.GREETED, f"greeting: {text!r}"),
+                }
+            # "I'm hungry": show the whole menu.
+            if menu.hunger_request(text):
+                return {
+                    **menu_reply(text, HUNGER_REPLY, [i.name for i in menu.items()]),
+                    **_record(node, Status.MENU_INQUIRY, "hungry: showed the menu"),
+                }
+            diet = menu.diet_request(text)
+            if diet:
+                items = menu.diet_items(diet)
+                return {
+                    **menu_reply(text, menu.diet_answer(diet, items), [i.name for i in items]),
+                    **_record(node, Status.MENU_INQUIRY, f"diet filter: {diet}"),
+                }
             ext = parser.extract_order(text)
             dish, qty, intent, multiple = ext.dish_name, ext.quantity, ext.intent, ext.multiple_dishes
             if intent == "order" and not dish and pending_dish and qty:
@@ -271,6 +296,17 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
                 **_record(node, Status.OUT_OF_SCOPE, f"non-food request: {text!r}"),
             }
 
+        if intent == "unclear":
+            return {
+                "messages": [
+                    _say(
+                        "Cannot understand your request, please specify more. Tell me the dish and how many "
+                        "(for example \"2 masala dosa\"), or ask about the menu (for example \"veg options\")."
+                    )
+                ],
+                **_record(node, Status.REQUEST_UNCLEAR, f"vague or unclear request: {text!r}"),
+            }
+
         if multiple:
             return {
                 "messages": [_say("For now I can take one dish per order. Which single dish would you like, and how many?")],
@@ -281,15 +317,18 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None):
                 "messages": [_say("Which dish would you like to order, and how many?")],
                 **_record(node, Status.ORDER_INCOMPLETE, "no dish name found"),
             }
+        if (qty is None or qty < 1) and menu.find(dish) is None:
+            # Not on the menu: say so right away (order_confirm) instead of asking "how many?" first.
+            qty = 1
         if qty is None or qty < 1:
             item = menu.find(dish)
             extra = {}
-            ask = f"How many {dish} would you like?"
-            if item and item.available_qty > 0:
+            ask = f"How many {item.name} would you like?"
+            if item.available_qty > 0:
                 extra["quantity_prompt"] = quantity_prompt_for(item)
                 ask = f"How many {item.name} would you like? We have {item.available_qty} available."
             return {
-                "dish_name": item.name if item else dish,
+                "dish_name": item.name,
                 "messages": [_say(ask)],
                 **extra,
                 **_record(node, Status.ORDER_INCOMPLETE, f"missing/invalid quantity: {qty}"),

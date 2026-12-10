@@ -20,7 +20,7 @@ from .menu import Menu, normalize
 
 logger = logging.getLogger(__name__)
 
-Intent = Literal["order", "menu_question", "end_session", "out_of_scope"]
+Intent = Literal["order", "menu_question", "end_session", "out_of_scope", "unclear"]
 Choice = Literal["accept_partial", "new_order", "end", "menu_question", "unclear"]
 
 _DISHES_DESC = (
@@ -34,7 +34,7 @@ _ANSWER_DESC = (
 
 
 class OrderExtraction(BaseModel):
-    intent: Intent = Field(description="order = wants food/drink from the restaurant; menu_question = asks about our menu/dishes/prices/availability without ordering; end_session = wants to stop/leave; out_of_scope = anything else")
+    intent: Intent = Field(description="order = wants food/drink from the restaurant; menu_question = asks about our menu/dishes/prices/availability without ordering; end_session = wants to stop/leave; unclear = too vague or garbled to act on; out_of_scope = anything else")
     dish_name: str | None = Field(description="The single dish requested, mapped to the exact menu name when it matches one, else as the user wrote it. null if none.")
     quantity: int | None = Field(description="Requested quantity. 1 if the user implies a single item (e.g. 'a pizza'). null if unclear.")
     multiple_dishes: bool = Field(description="True if the user asked for more than one different dish in one message.")
@@ -145,7 +145,10 @@ class LLMOrderParser:
             f"You are {AGENT_NAME}, the order-taking assistant of the restaurant {RESTAURANT_NAME}. "
             "You are NOT a general-purpose assistant. Classify the customer's message and extract their order.\n"
             "- intent=order: the customer wants to order food or drink (any dish, even one not on our menu). "
-            "'Can I get a pizza?' is an order. If they ask AND order in one message, it is an order.\n"
+            "'Can I get a pizza?' is an order. If they ask AND order in one message, it is an order. "
+            "A food or drink name on its own or with a quantity is an order EVEN IF we don't serve it "
+            "('2 tacos', 'ramen', 'pasta carbonara'): never mark a dish as out_of_scope; the app tells the "
+            "customer it isn't on the menu.\n"
             "- intent=menu_question: a question about OUR restaurant's food without ordering yet: is a dish available "
             "('do you have pizzas?'), prices, what's on the menu, veg options, ingredients, recommendations. "
             "Also write menu_answer and dishes for it. 'Show me your menu' is a menu_question: set dishes=[] and keep "
@@ -155,6 +158,8 @@ class LLMOrderParser:
             "- intent=out_of_scope: anything that is not about our dishes or placing an order. That includes general "
             "knowledge, coding, weather, chit-chat AND questions about the restaurant itself (who founded or owns it, its "
             "history, staff, location, opening hours).\n"
+            "- intent=unclear: the message is food-related or might be, but too vague, garbled or ambiguous to act on "
+            "('something', 'food', 'hmm', 'idk', 'asdfgh', 'the usual'). Do not guess a dish for these.\n"
             "When exactly one dish is relevant, do NOT end menu_answer with a question: the app asks whether they want "
             "to order it.\n"
             "Only ONE dish per order is supported; set multiple_dishes=true if they ask for several different dishes.\n"
@@ -206,6 +211,7 @@ _STOP_WORDS = {
     "i", "id", "would", "like", "want", "to", "order", "please", "can", "could", "get", "me", "give",
     "some", "of", "the", "for", "a", "an", "plate", "plates", "portion", "portions", "x", "and",
     "bring", "have", "may", "us", "we", "need", "just", "pls", "kindly", "serve",
+    "m", "s", "ll", "re", "ve", "d",  # contraction fragments ("i m", "i ll")
 }
 
 
@@ -219,6 +225,32 @@ _FOOD_TOPIC_WORDS = (
     "menu", "price", "prices", "cost", "recommend", "recommendation", "veg", "vegetarian", "special",
     "food", "dish", "dishes", "eat", "drink", "drinks", "dessert", "desserts", "spicy", "available",
 )
+# Messages made only of these words are too vague to act on.
+_VAGUE = {
+    "something", "anything", "food", "stuff", "idk", "dunno", "hmm", "hm", "hmmm", "whatever", "um", "umm",
+    "uh", "eat", "hungry", "dish", "item", "thing", "things", "usual", "im", "am", "very", "so", "really",
+    "good", "nice", "tasty", "random", "surprise",
+}
+
+
+def _gibberish(word: str) -> bool:
+    """Keyboard mash such as 'asdfgh' or 'qwrtz': no vowels, a long consonant run, a keyboard-row
+    sequence, or one letter repeated."""
+    return (
+        (len(word) >= 4 and not re.search(r"[aeiouy]", word))
+        or bool(re.search(r"[^aeiouy\d]{5,}", word))
+        or any(seq in word for seq in ("asdf", "sdfg", "dfgh", "qwer", "wert", "zxcv", "hjkl", "jkl"))
+        or (len(word) >= 3 and len(set(word)) == 1)
+    )
+
+
+# Words that mean a short message is chit-chat or a request, not the name of a dish.
+_NOT_A_DISH = {
+    "hi", "hello", "hey", "hii", "yo", "thanks", "thank", "thx", "ok", "okay", "yes", "yeah", "no", "nope",
+    "sure", "help", "who", "what", "why", "how", "when", "where", "is", "are", "you", "your", "tell", "joke",
+    "weather", "news", "time", "date", "today", "sing", "write", "code", "story", "poem", "good", "morning",
+    "evening", "night", "bot", "ai", "test", "testing", "menu", "nothing", "something", "anything",
+}
 _ORDER_PHRASES = ("can i get", "can i have", "could i get", "could i have", "i want", "i d like", "i would like", "give me", "i ll take", "i ll have", "order", "get me")
 
 
@@ -283,10 +315,21 @@ class RuleBasedOrderParser:
         qty = self._quantity(text)
         if hits:
             return OrderExtraction(intent="order", dish_name=hits[0], quantity=qty or 1, multiple_dishes=len(hits) > 1)
+        leftovers = [w for w in normalize(text).split() if w not in _STOP_WORDS and not w.isdigit() and w not in _NUMBER_WORDS]
+        # "something", "I'm hungry", "asdfgh": too vague to act on, so ask the user to be more specific.
+        if leftovers and (all(w in _VAGUE for w in leftovers) or any(_gibberish(w) for w in leftovers)):
+            return OrderExtraction(intent="unclear", dish_name=None, quantity=None, multiple_dishes=False)
         if any(f" {w} " in t for w in _FOOD_WORDS):
-            leftovers = [w for w in normalize(text).split() if w not in _STOP_WORDS and not w.isdigit() and w not in _NUMBER_WORDS]
             dish = " ".join(leftovers) or None
             return OrderExtraction(intent="order", dish_name=dish, quantity=qty or (1 if dish else None), multiple_dishes=False)
+        # A dish we don't serve ("2 tacos", "ramen") is still an order: order_confirm explains it isn't on the menu.
+        looks_like_dish = (
+            "?" not in text
+            and 0 < len(leftovers) <= (4 if qty else 2)
+            and not any(w in _NOT_A_DISH for w in leftovers)
+        )
+        if looks_like_dish:
+            return OrderExtraction(intent="order", dish_name=" ".join(leftovers), quantity=qty or 1, multiple_dishes=False)
         return OrderExtraction(intent="out_of_scope", dish_name=None, quantity=None, multiple_dishes=False)
 
     def classify_decision(self, text: str, allowed: list[str]) -> DecisionResult:

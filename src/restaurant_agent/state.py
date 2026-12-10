@@ -20,6 +20,8 @@ class Status(StrEnum):
     # extract_order (LLM)
     ORDER_EXTRACTED = "ORDER_EXTRACTED"
     OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    GREETED = "GREETED"  # user said hi; greeted back and waiting for an order
+    REQUEST_UNCLEAR = "REQUEST_UNCLEAR"  # too vague to act on; user asked to be more specific
     ORDER_INCOMPLETE = "ORDER_INCOMPLETE"
     QUANTITY_REQUESTED = "QUANTITY_REQUESTED"  # dish picked from the menu cards; asking how many
     # extract_order or await_decision: the user said they want to leave (routes to end_session)

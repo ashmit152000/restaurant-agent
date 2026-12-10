@@ -13,6 +13,8 @@ export const STEPS = [
 const MAP: Record<string, Stage> = {
   AWAITING_ORDER: { index: 0, tone: "active" },
   OUT_OF_SCOPE: { index: 0, tone: "active" },
+  REQUEST_UNCLEAR: { index: 0, tone: "active" },
+  GREETED: { index: 0, tone: "active" },
   ORDER_INCOMPLETE: { index: 0, tone: "active" },
   NEW_ORDER_REQUESTED: { index: 0, tone: "active" },
   ORDER_EXTRACTED: { index: 1, tone: "active" },

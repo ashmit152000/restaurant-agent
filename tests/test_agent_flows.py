@@ -457,3 +457,87 @@ def test_tc60_restaurant_trivia_is_out_of_scope(chat):
     c = chat()
     t = c.say("Who made this restaurant?")
     assert t["status"] == Status.OUT_OF_SCOPE
+
+
+def test_off_menu_dish_with_quantity_is_not_listed_not_out_of_scope(chat):
+    c = chat()
+    t = c.say("2 tacos")
+    assert t["status"] == Status.ORDER_NOT_AVAILABLE
+    assert "not on the menu" in t["reply"]
+    assert "out of scope" not in t["reply"]
+
+
+def test_bare_off_menu_dish_is_not_listed(chat):
+    c = chat()
+    t = c.say("ramen")
+    assert t["status"] == Status.ORDER_NOT_AVAILABLE
+    assert "not on the menu" in t["reply"]
+
+
+def test_off_menu_dish_without_quantity_skips_how_many(chat):
+    c = chat()
+    t = c.say("I want sushi")
+    assert t["status"] == Status.ORDER_NOT_AVAILABLE
+    assert "How many" not in t["reply"]
+    assert "not on the menu" in t["reply"]
+
+
+def test_chit_chat_is_still_out_of_scope(chat):
+    for text in ("tell me a joke", "What's the weather in Delhi today?"):
+        t = chat().say(text)
+        assert t["status"] == Status.OUT_OF_SCOPE, text
+
+
+def test_diet_words_list_matching_dishes(chat):
+    t = chat().say("vegetarian")
+    assert t["status"] == Status.MENU_INQUIRY
+    names = {c["name"] for c in t["menu_items"]}
+    assert "Masala Dosa" in names and "Butter Chicken" not in names
+
+    t = chat().say("non-veg")
+    assert t["status"] == Status.MENU_INQUIRY
+    names = {c["name"] for c in t["menu_items"]}
+    assert "Butter Chicken" in names and "Masala Dosa" not in names
+
+    t = chat().say("Non vegetarian food")
+    assert {c["name"] for c in t["menu_items"]} == names
+
+
+def test_eggitarian_shows_veg_dishes_when_no_egg_dishes(chat):
+    t = chat().say("eggitarian")
+    assert t["status"] == Status.MENU_INQUIRY
+    assert "don't have egg dishes" in t["reply"]
+    assert t["menu_items"] and all(c["veg"] for c in t["menu_items"])
+
+
+def test_vague_request_asks_to_specify(chat):
+    for text in ("something", "asdfgh", "hmm", "the usual stuff"):
+        c = chat()
+        t = c.say(text)
+        assert t["status"] == Status.REQUEST_UNCLEAR, text
+        assert "Cannot understand your request" in t["reply"]
+        assert t["awaiting_input"] == "order"
+        assert c.debug["order_failures"] == 0
+
+
+def test_hungry_shows_the_whole_menu(chat):
+    for text in ("I'm hungry", "so hungry", "I am starving", "feed me please"):
+        t = chat().say(text)
+        assert t["status"] == Status.MENU_INQUIRY, text
+        assert t["reply"].startswith("Okay mate, let me help you here with our menu")
+        assert len(t["menu_items"]) == 12
+
+
+def test_greetings_are_welcomed_not_out_of_scope(chat):
+    for text in ("Hey Octivia", "hello", "hi there!", "Good morning", "hey octivia how are you?"):
+        c = chat()
+        t = c.say(text)
+        assert t["status"] == Status.GREETED, text
+        assert "out of scope" not in t["reply"]
+        assert t["awaiting_input"] == "order"
+        assert c.debug["order_failures"] == 0
+
+
+def test_greeting_with_an_order_still_orders(chat):
+    t = chat().say("hey octivia, 2 masala dosa please")
+    assert t["status"] == Status.SERVED or t["order"]["dish_name"] == "Masala Dosa"

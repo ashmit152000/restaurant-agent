@@ -39,9 +39,12 @@ export function OctiviaChat({ chat, onClose, onNewOrder, onRedirectHome }: Props
     const t = setInterval(() => setTick((n) => n + 1), 1400);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden"; // full-screen chat: keep the page behind from scrolling
     return () => {
       clearInterval(t);
       window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
     };
   }, [onClose]);
 
@@ -61,16 +64,18 @@ export function OctiviaChat({ chat, onClose, onNewOrder, onRedirectHome }: Props
   };
 
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="fade-in absolute inset-0 bg-night/50 backdrop-blur-[3px]" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center sm:p-6">
+      <div className="fade-in absolute inset-0 bg-night/55 backdrop-blur-[4px]" onClick={onClose} />
 
       <aside
         role="dialog"
+        aria-modal="true"
         aria-label="Chat with OCTIVIA"
-        className="drawer-in absolute right-0 top-0 flex h-full w-full flex-col overflow-hidden bg-canvas shadow-[-30px_0_60px_-20px_rgba(21,17,14,0.45)] sm:w-[470px]"
+        className="pop-in relative flex h-dvh w-full flex-col overflow-hidden bg-canvas shadow-[0_40px_90px_-25px_rgba(21,17,14,0.7)] sm:h-[min(860px,90dvh)] sm:max-w-3xl sm:rounded-lg sm:border sm:border-gold/30"
       >
         {/* header */}
         <div className="relative bg-night px-6 pb-5 pt-6 text-paper">
+          <div className="mx-auto w-full max-w-3xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3.5">
               <div className="relative grid h-12 w-12 place-items-center rounded-full border border-gold/60 bg-night">
@@ -108,11 +113,13 @@ export function OctiviaChat({ chat, onClose, onNewOrder, onRedirectHome }: Props
               {order.total_price ? <span className="font-display text-lg text-gold-light">{rupees(order.total_price)}</span> : null}
             </div>
           )}
+          </div>
         </div>
         <div className="h-[3px] bg-gradient-to-r from-gold/0 via-gold to-gold/0" />
 
         {/* messages */}
-        <div ref={scrollRef} className="paper relative flex-1 space-y-4 overflow-y-auto px-5 py-6">
+        <div ref={scrollRef} className="paper relative flex-1 overflow-y-auto px-5 py-6 sm:py-8">
+          <div className="mx-auto w-full max-w-3xl space-y-4">
           {messages.map((m) => (
             <Bubble key={m.id} role={m.role} text={m.text} />
           ))}
@@ -162,10 +169,12 @@ export function OctiviaChat({ chat, onClose, onNewOrder, onRedirectHome }: Props
 
           {ending === "served" && <ServedCard onNewOrder={onNewOrder} />}
           {ending === "user" && <EndCard onNewOrder={onNewOrder} />}
+          </div>
         </div>
 
         {/* composer */}
         <form onSubmit={submit} className="border-t border-line bg-paper px-4 pb-4 pt-3">
+          <div className="mx-auto w-full max-w-3xl">
           {idle && awaiting === "order" && messages.length <= 2 && menuCards.length === 0 && (
             <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
               {STARTERS.map((s) => (
@@ -204,6 +213,7 @@ export function OctiviaChat({ chat, onClose, onNewOrder, onRedirectHome }: Props
             >
               ↑
             </button>
+          </div>
           </div>
         </form>
 

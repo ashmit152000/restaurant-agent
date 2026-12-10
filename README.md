@@ -30,7 +30,7 @@ graph TD
   START([start]) --> greet --> take_order
   take_order -- "user types (interrupt)" --> extract_order
   extract_order -- ORDER_EXTRACTED --> order_confirm
-  extract_order -- "OUT_OF_SCOPE / ORDER_INCOMPLETE" --> take_order
+  extract_order -- "OUT_OF_SCOPE / REQUEST_UNCLEAR / ORDER_INCOMPLETE" --> take_order
   extract_order -- EXIT_REQUESTED --> end_session
   order_confirm -- ORDER_AVAILABLE --> cook
   order_confirm -- "ORDER_PARTIALLY_AVAILABLE / ORDER_NOT_AVAILABLE" --> await_decision
@@ -81,7 +81,7 @@ graph TD
 | Node | Statuses |
 |------|----------|
 | greet | `AWAITING_ORDER` |
-| extract_order | `ORDER_EXTRACTED`, `OUT_OF_SCOPE`, `ORDER_INCOMPLETE`, `QUANTITY_REQUESTED`, `MENU_INQUIRY`, `EXIT_REQUESTED` |
+| extract_order | `ORDER_EXTRACTED`, `OUT_OF_SCOPE`, `GREETED`, `REQUEST_UNCLEAR`, `ORDER_INCOMPLETE`, `QUANTITY_REQUESTED`, `MENU_INQUIRY`, `EXIT_REQUESTED` |
 | order_confirm | `ORDER_AVAILABLE`, `ORDER_PARTIALLY_AVAILABLE`, `ORDER_NOT_AVAILABLE`, `ORDER_RETRY_LIMIT_REACHED` |
 | await_decision | `PARTIAL_ACCEPTED`, `NEW_ORDER_REQUESTED`, `DECISION_UNCLEAR`, `MENU_INQUIRY`, `EXIT_REQUESTED` |
 | cook | `COOKED`, `COOK_FAILED`, `COOK_RETRY_LIMIT_REACHED` |
@@ -91,6 +91,11 @@ graph TD
 ### What OCTIVIA answers
 - **In scope:** ordering, and questions about our dishes: what's on the menu, availability and stock, prices, veg options, ingredients, recommendations. Answers are written from the live menu (`MENU_INQUIRY`, never counted as a failure).
 - **Out of scope:** everything else, including questions about the restaurant itself (who founded or owns it, history, staff, hours) and general knowledge (`OUT_OF_SCOPE`).
+- **Dishes we don't serve** ("2 tacos", "ramen") are treated as orders and get "Sorry, X is not on the menu" (`ORDER_NOT_AVAILABLE`), never out of scope.
+- **Diet preferences** ("veg", "non-vegetarian", "eggitarian") list the matching dishes as cards without an LLM call (`MENU_INQUIRY`). Eggitarian shows egg dishes plus vegetarian ones.
+- **Greetings** ("Hey Octivia", "hi there", "good morning") get a friendly welcome back, not out of scope (`GREETED`).
+- **"I'm hungry"** (or "starving", "feed me") replies "Okay mate, let me help you here with our menu!" and shows every dish as cards (`MENU_INQUIRY`).
+- **Vague messages** ("something", "hmm", "food", gibberish) get "Cannot understand your request, please specify more" (`REQUEST_UNCLEAR`, not an order retry).
 - **Asking about a single dish** ("do you have biryani?") gets an answer plus "Would you like to order it?" and a quantity picker. "yes" asks how many, "yes, 2" or "2" orders it, "no" moves on.
 - **"Show me the menu"** returns every dish as cards. Tapping one sends `select_dish:<id>`, and the agent asks how many (`QUANTITY_REQUESTED`), capped at stock.
 
