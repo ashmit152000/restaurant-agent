@@ -1,4 +1,5 @@
-restaurant-agent-UI
+restaurant-agent-UI/node_modules
+restaurant-agent-UI/.next
 .venv
 .env
 .pytest_cache
