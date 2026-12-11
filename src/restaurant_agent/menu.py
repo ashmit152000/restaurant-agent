@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from difflib import SequenceMatcher
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -107,6 +108,24 @@ def _singular(text: str) -> str:
     return " ".join(words)
 
 
+# ---------------------------------------------------------------------- fuzzy matching
+FUZZY_WORD_MIN = 0.8   # one typo in a 5-letter word ("dosaa", "biriyani", "margarita")
+FUZZY_DISH_MIN = 0.82  # average word similarity across the words of a dish name
+_FUZZY_SKIP = {
+    "a", "an", "the", "and", "n", "of", "with", "some", "please", "pls", "plate", "plates", "x", "i", "me",
+    "want", "would", "like", "order", "get", "give", "have", "can", "could", "do", "you", "any", "is",
+    "are", "there", "for", "to", "my", "one", "two", "three", "four", "five", "menu", "veg",
+}
+
+
+def similarity(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def _content_words(text: str) -> list[str]:
+    return [w for w in _singular(normalize(text)).split() if len(w) >= 3 and w not in _FUZZY_SKIP and not w.isdigit()]
+
+
 class Menu:
     """Loads the menu from JSON, looks dishes up, and tracks stock in memory.
 
@@ -164,7 +183,49 @@ class Menu:
             for item in items
             if q_single in _singular(normalize(item.name)) or _singular(normalize(item.name)) in q_single
         ]
-        return hits[0] if len(hits) == 1 else None
+        if len(hits) == 1:
+            return hits[0]
+        return self.fuzzy_find(dish_name)
+
+    # ---- fuzzy matching ------------------------------------------------------
+    def _item_words(self, item: MenuItem) -> set[str]:
+        return {w for k in [item.name, *item.aliases] for w in _singular(normalize(k)).split()}
+
+    def fuzzy_find(self, dish_name: str) -> MenuItem | None:
+        """Typo-tolerant match ('chiken biriyani', 'margarita', 'gulab jamon'). Every word the
+        customer typed must closely match a word of the same dish, and the best dish must be a
+        clear winner, so 'chicken' alone (three dishes) or 'tacos' (none) match nothing."""
+        words = _content_words(dish_name)
+        if not words:
+            return None
+        scored: list[tuple[float, MenuItem]] = []
+        for item in self.items():
+            vocab = self._item_words(item)
+            best = [max(similarity(w, v) for v in vocab) for w in words]
+            if min(best) >= FUZZY_WORD_MIN and sum(best) / len(best) >= FUZZY_DISH_MIN:
+                scored.append((sum(best) / len(best), item))
+        scored.sort(key=lambda s: s[0], reverse=True)
+        if not scored or (len(scored) > 1 and scored[0][0] - scored[1][0] < 0.03):
+            return None
+        return scored[0][1]
+
+    def fuzzy_items(self, text: str) -> list[MenuItem]:
+        """Dishes a free-text message mentions with typos ('do you have biriyani?'). A word counts
+        only if it closely matches a word that belongs to a single dish."""
+        owners: dict[str, list[MenuItem]] = {}
+        for item in self.items():
+            for v in self._item_words(item):
+                owners.setdefault(v, []).append(item)
+        hits: list[MenuItem] = []
+        for w in _content_words(text):
+            if len(w) < 4:
+                continue
+            matches = {id(i): i for v, items in owners.items() if similarity(w, v) >= FUZZY_WORD_MIN for i in items}
+            if len(matches) == 1:
+                item = next(iter(matches.values()))
+                if item not in hits:
+                    hits.append(item)
+        return hits
 
     # ---- menu questions ----------------------------------------------------
     def _price(self, value: float) -> str:
@@ -197,7 +258,7 @@ class Menu:
             by_category = bool(words & set(_singular(normalize(item.category)).split()))
             if by_key or by_category:
                 hits.append(item)
-        return hits
+        return hits or self.fuzzy_items(text)  # typos: "do you have biriyani?"
 
     # ------------------------------------------------------------------ diet filters
     @staticmethod
@@ -233,8 +294,9 @@ class Menu:
 
     @staticmethod
     def menu_request(text: str) -> bool:
-        """'menu', 'show me the menu', 'what's on the menu?', 'full menu please': asks for the whole menu."""
-        words = set(normalize(text).split())
+        """'menu', 'show me the menu', 'what's on the menu?', 'full menu please': asks for the whole menu.
+        Typos of 'menu' ('menue', 'mnu', 'meun') count too."""
+        words = {"menu" if w == "mnu" or (len(w) >= 4 and similarity(w, "menu") >= 0.75) else w for w in normalize(text).split()}
         return bool(words & {"menu", "menus", "menucard"}) and words <= _MENU_WORDS
 
     @staticmethod

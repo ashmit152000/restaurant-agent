@@ -577,3 +577,30 @@ def test_menu_and_diet_work_at_decision_point(chat):
     t = c.say("No n veg")
     assert t["status"] == Status.MENU_INQUIRY
     assert all(not c_["veg"] for c_ in t["menu_items"])
+
+
+def test_fuzzy_dish_names_are_matched(chat):
+    for text, dish in (("2 chiken biriyani", "Chicken Biryani"), ("1 margarita", "Margherita Pizza"),
+                       ("3 dosaa", "Masala Dosa"), ("I want 2 paneer buter masala", "Paneer Butter Masala")):
+        t = chat().say(text)
+        assert t["order"]["dish_name"] == dish, text
+        assert t["status"] != Status.ORDER_NOT_AVAILABLE, text
+
+
+def test_fuzzy_menu_question(chat):
+    t = chat().say("do you have biriyani?")
+    assert t["status"] == Status.MENU_INQUIRY
+    assert [c["name"] for c in t["menu_items"]] == ["Chicken Biryani"]
+
+
+def test_fuzzy_does_not_invent_dishes(chat):
+    for text in ("2 samosa", "1 garlic bread", "chicken curry"):
+        t = chat().say(text)
+        assert t["status"] == Status.ORDER_NOT_AVAILABLE, text
+
+
+def test_menu_typos_show_the_menu(chat):
+    for text in ("menue", "mnu", "show me the meun"):
+        t = chat().say(text)
+        assert t["status"] == Status.MENU_INQUIRY, text
+        assert len(t["menu_items"]) == 12, text

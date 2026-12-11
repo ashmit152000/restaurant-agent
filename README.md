@@ -93,6 +93,7 @@ graph TD
 - **Out of scope:** everything else, including questions about the restaurant itself (who founded or owns it, history, staff, hours) and general knowledge (`OUT_OF_SCOPE`).
 - **Dishes we don't serve** ("2 tacos", "ramen") are treated as orders and get "Sorry, X is not on the menu" (`ORDER_NOT_AVAILABLE`), never out of scope.
 - **Diet preferences** ("veg", "non-vegetarian", "eggitarian") list the matching dishes as cards without an LLM call (`MENU_INQUIRY`). Eggitarian shows egg dishes plus vegetarian ones.
+- **Typos are matched to the menu** ("chiken biriyani", "margarita", "gulab jamon", "menue"). Every typed word must closely match a word of one dish, so "chicken" alone or dishes we don't serve ("samosa", "garlic bread") never match the wrong item.
 - **Greetings** ("Hey Octivia", "hi there", "good morning") get a friendly welcome back, not out of scope (`GREETED`).
 - **"I'm hungry"** (or "starving", "feed me") replies "Okay mate, let me help you here with our menu!" and shows every dish as cards (`MENU_INQUIRY`).
 - **Vague messages** ("something", "hmm", "food", gibberish) get "Cannot understand your request, please specify more" (`REQUEST_UNCLEAR`, not an order retry).
